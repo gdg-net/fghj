@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>IFrame Mini Browser</title>
+  <style>
+    body { font-family: Arial; margin: 0; background: #f8f8f8; }
+    #browserBar { display: flex; background: #222; padding: 10px; }
+    #urlInput { flex: 1; margin-right: 8px; padding: 6px; border: none; border-radius: 3px; }
+    #goBtn, #addTabBtn, #runCodeBtn, #downloadBtn { padding: 6px 16px; margin-left: 4px; border: none; border-radius: 3px; background: #3498db; color: white; cursor: pointer; }
+    #tabs { display: flex; border-bottom: 1px solid #ccc; background: #eee; }
+    #tabs .tab { padding: 9px 16px; cursor: pointer; border-right: 1px solid #ccc; }
+    #tabs .tab.active { background: #ddd; font-weight: bold; }
+    #iframeArea { width: 100%; height: 60vh; border: none; display: block; }
+    #editor { width: 100%; height: 20vh; margin-top: 8px; font-family: monospace; border: 1px solid #aaa; border-radius: 3px; resize: vertical; padding: 6px; }
+    #bottomBar { padding: 8px; background: #eee; }
+  </style>
+</head>
+<body>
+  <div id="browserBar">
+    <input id="urlInput" placeholder="Search or enter URL..." />
+    <button id="goBtn">Go</button>
+    <button id="addTabBtn">+ Tab</button>
+    <button id="downloadBtn">Download Editor as .html</button>
+    <button id="runCodeBtn">Open HTML Editor (about:blank)</button>
+  </div>
+  <div id="tabs"></div>
+  <iframe id="iframeArea" src="https://www.bing.com" sandbox="allow-scripts allow-forms allow-same-origin"></iframe>
+
+  <textarea id="editor" placeholder="Write HTML/CSS/JS here for about:blank or download."></textarea>
+
+  <div id="bottomBar">🛈 Note: Links opened in tabs, everything in one file. Downloads and cache are handled by your browser.</div>
+
+  <script>
+    let tabs = [{ url: 'https://www.bing.com', title: 'Bing' }];
+    let currentTab = 0;
+    let iframe = document.getElementById('iframeArea');
+    let tabsDiv = document.getElementById('tabs');
+    let urlInput = document.getElementById('urlInput');
+
+    function updateTabs() {
+      tabsDiv.innerHTML = '';
+      tabs.forEach((tab, idx) => {
+        let tabEl = document.createElement('div');
+        tabEl.className = 'tab' + (idx === currentTab ? ' active' : '');
+        tabEl.innerText = tab.title || `Tab ${idx + 1}`;
+        tabEl.onclick = () => {
+          currentTab = idx;
+          iframe.src = tabs[currentTab].url;
+          urlInput.value = tabs[currentTab].url;
+          updateTabs();
+        };
+        tabsDiv.appendChild(tabEl);
+      });
+    }
+
+    function setTabUrl(idx, url) {
+      if (!/^https?:\/\//.test(url) && !/^about:/.test(url)) {
+        // Search
+        url = 'https://www.bing.com/search?q=' + encodeURIComponent(url);
+      }
+      tabs[idx].url = url;
+      iframe.src = url;
+      // Try to set proper tab title if possible
+      iframe.onload = function() {
+        tabs[idx].title = iframe.contentDocument ? (iframe.contentDocument.title || url) : url;
+        updateTabs();
+      };
+      urlInput.value = url;
+      updateTabs();
+    }
+
+    document.getElementById('goBtn').onclick = () => {
+      setTabUrl(currentTab, urlInput.value);
+    };
+
+    document.getElementById('addTabBtn').onclick = () => {
+      tabs.push({ url: 'https://www.bing.com', title: 'Bing' });
+      currentTab = tabs.length - 1;
+      setTabUrl(currentTab, tabs[currentTab].url);
+      updateTabs();
+    };
+
+    updateTabs();
+    urlInput.value = tabs[0].url;
+
+    // Allow Enter key search
+    urlInput.onkeydown = e => {
+      if (e.key === 'Enter') {
+        setTabUrl(currentTab, urlInput.value);
+      }
+    };
+
+    // HTML Editor (about:blank integration)
+    document.getElementById('runCodeBtn').onclick = () => {
+      let code = document.getElementById('editor').value;
+      let win = window.open('about:blank', '_blank');
+      if (win) {
+        win.document.write(code);
+        win.document.close();
+      } else {
+        alert('Popup blocked!');
+      }
+    };
+
+    // Download HTML from editor
+    document.getElementById('downloadBtn').onclick = () => {
+      let code = document.getElementById('editor').value;
+      let blob = new Blob([code], {type : 'text/html'});
+      let a = document.createElement('a');
+      a.href = window.URL.createObjectURL(blob);
+      a.download = 'your_code.html';
+      a.style.display = 'none';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+    };
+  </script>
+</body>
+</html>
+
+
